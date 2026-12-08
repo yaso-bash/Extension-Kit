@@ -132,8 +132,63 @@ BOOL ExecuteIQuery(SQLHSTMT stmt, SQLCHAR *query, char *impersonate) {
   return result;
 }
 
+BOOL ExecuteILQueryRpc(SQLHSTMT stmt, SQLCHAR *query, char *link, char *impersonate) {
+  int count = 0;
+  char *ptr = (char *)query;
+  while (*ptr) {
+    if (*ptr == '\'') {
+      count++;
+    }
+    ptr++;
+  }
+
+  char *editedQuery = (char *)intAlloc( (MSVCRT$strlen((char *)query) + count + 1) * sizeof(char));
+  char *newPtr = editedQuery;
+  ptr = (char *)query;
+
+  while (*ptr) {
+    if (*ptr == '\'') {
+      *newPtr++ = '\'';
+      *newPtr++ = '\'';
+    } else {
+      *newPtr++ = *ptr;
+    }
+    ptr++;
+  }
+  *newPtr = '\0';
+
+  char *iPrefix = "EXECUTE AS LOGIN = '";
+  char *iSuffix = "'; ";
+  char *lPrefix = "EXECUTE ('";
+  char *lSuffix = "') AT [";
+  char *lEnd = "];";
+
+  size_t totalSize = MSVCRT$strlen(iPrefix) + MSVCRT$strlen(impersonate) + MSVCRT$strlen(iSuffix) +
+                     MSVCRT$strlen(lPrefix) + MSVCRT$strlen((char *)editedQuery) + MSVCRT$strlen(lSuffix) +
+                     MSVCRT$strlen(link) + MSVCRT$strlen(lEnd) + 1;
+  char *ilQuery = (char *)intAlloc(totalSize * sizeof(char));
+
+  MSVCRT$strcpy(ilQuery, iPrefix);
+  MSVCRT$strncat(ilQuery, impersonate, totalSize - MSVCRT$strlen(ilQuery) - 1);
+  MSVCRT$strncat(ilQuery, iSuffix, totalSize - MSVCRT$strlen(ilQuery) - 1);
+  MSVCRT$strncat(ilQuery, lPrefix, totalSize - MSVCRT$strlen(ilQuery) - 1);
+  MSVCRT$strncat(ilQuery, (char *)editedQuery, totalSize - MSVCRT$strlen(ilQuery) - 1);
+  MSVCRT$strncat(ilQuery, lSuffix, totalSize - MSVCRT$strlen(ilQuery) - 1);
+  MSVCRT$strncat(ilQuery, link, totalSize - MSVCRT$strlen(ilQuery) - 1);
+  MSVCRT$strncat(ilQuery, lEnd, totalSize - MSVCRT$strlen(ilQuery) - 1);
+
+  BOOL result = ExecuteQuery(stmt, (SQLCHAR *)ilQuery);
+
+  intFree(editedQuery);
+  intFree(ilQuery);
+
+  return result;
+}
+
 BOOL HandleQuery(SQLHSTMT stmt, SQLCHAR *query, char *link, char *impersonate, BOOL useRpc) {
-  if (link != NULL) {
+  if (link != NULL && impersonate != NULL) {
+    return ExecuteILQueryRpc(stmt, query, link, impersonate);
+  } else if (link != NULL) {
     if (useRpc) {
       return ExecuteLQueryRpc(stmt, query, link);
     } else {
@@ -178,13 +233,8 @@ void ClearCursor(SQLHSTMT stmt) {
 
 BOOL UsingLinkAndImpersonate(char *link, char *impersonate) {
   if (link != NULL && impersonate != NULL) {
-    internal_printf("[!] Cannot use both link and impersonate.\n");
-    printoutput(TRUE);
-    return TRUE;
-  }
-
-  // linked server usage will be printed in the individual BOFs
-  if (impersonate != NULL) {
+    internal_printf("[*] Using impersonation: %s via linked server: %s\n", impersonate, link);
+  } else if (impersonate != NULL) {
     internal_printf("[*] Using impersonation: %s\n", impersonate);
   }
 
