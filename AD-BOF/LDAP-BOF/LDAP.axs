@@ -383,7 +383,7 @@ _cmd_adduser.setPreHook(function (id, cmdline, parsed_json, ...parsed_lines){
     let disabled = parsed_json["--disabled"] ? 1 : 0;
     let ou_path = parsed_json["ou_path"] || "";
     let dc_fqdn = parsed_json["dc_fqdn"] || "";
-    let use_ldaps = 1; // Always use LDAPS for password operations
+    let use_ldaps = parsed_json["--ldaps"] ? 1 : 0;
 
     let bof_params = ax.bof_pack("cstr,int,cstr,cstr,cstr,cstr,int,cstr,cstr,int",
         [username, is_dn, password, firstname, lastname, email, disabled, ou_path, dc_fqdn, use_ldaps]);
@@ -411,7 +411,6 @@ _cmd_addcomputer.setPreHook(function (id, cmdline, parsed_json, ...parsed_lines)
     let dc_fqdn = parsed_json["dc_fqdn"] || "";
     let disabled = parsed_json["--disabled"] ? 1 : 0;
     let use_ldaps = parsed_json["--ldaps"] ? 1 : 0;
-    if (password) use_ldaps = 1;
 
     let bof_params = ax.bof_pack("cstr,int,cstr,cstr,cstr,int,int",
         [computer, is_dn, password, ou_path, dc_fqdn, disabled, use_ldaps]);
@@ -711,6 +710,7 @@ _cmd_setpassword.addArgString("password", true, "New password");
 _cmd_setpassword.addArgFlagString("-old", "old_password", false, "Old password (required for self-service password change, omit for admin reset)");
 _cmd_setpassword.addArgFlagString("-ou", "ou_path", false, "OU path to search");
 _cmd_setpassword.addArgFlagString("-dc", "dc_fqdn", false, "Domain Controller FQDN");
+_cmd_setpassword.addArgBool("--ldaps", "Use LDAPS (port 636)");
 _cmd_setpassword.setPreHook(function (id, cmdline, parsed_json, ...parsed_lines){
     let target = parsed_json["target"];
     let is_dn = identifyInputType(target);
@@ -718,7 +718,7 @@ _cmd_setpassword.setPreHook(function (id, cmdline, parsed_json, ...parsed_lines)
     let old_password = parsed_json["old_password"] || "";
     let ou_path = parsed_json["ou_path"] || "";
     let dc_fqdn = parsed_json["dc_fqdn"] || "";
-    let use_ldaps = 1; // Always use LDAPS for password operations
+    let use_ldaps = parsed_json["--ldaps"] ? 1 : 0;
 
     let bof_params = ax.bof_pack("cstr,int,cstr,cstr,cstr,cstr,int", [target, is_dn, password, old_password, ou_path, dc_fqdn, use_ldaps]);
     let bof_path = ax.script_dir() + "_bin/LDAP/set-password." + ax.arch(id) + ".o";
