@@ -28,8 +28,6 @@ cmd_hollow.addArgBool("--dec",                                     "Decrypt encr
 cmd_hollow.addArgBool("--async",                                   "Run BOF asynchronously (returns immediately)");
 
 cmd_hollow.setPreHook(function(id, cmdline, parsed_json, ...parsed_lines) {
-    if (ax.is64(id) == false) { throw new Error("Only x64 agents supported (payload can be x86 or x64)"); }
-
     var hasPE        = "PE_FILE" in parsed_json;
     var hasSC        = "SC_FILE" in parsed_json;
     var hasUploadEnc = "ENC_FILE" in parsed_json;
